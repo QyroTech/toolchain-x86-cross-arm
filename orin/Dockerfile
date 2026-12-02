@@ -32,6 +32,8 @@ RUN apt-get update && apt-get install -y -o Acquire::Queue-Mode=access -o Acquir
     tensorrt \
     && rm -rf /var/lib/apt/lists/*
 
+RUN pip3 install colcon-common-extensions -i https://pypi.tuna.tsinghua.edu.cn/simple
+
 # 3. 安装 ONNX Runtime（ARM64 预编译包）
 # 拷贝并解压到 /usr/local/onnxruntime
 ADD common/onnxruntime-linux-aarch64-1.18.0.tgz /usr/local/onnxruntime/
@@ -61,14 +63,3 @@ RUN apt-get update && apt-get install -y \
 # ============================================================
 RUN pip3 install --upgrade --force-reinstall empy==3.3.4 -i https://pypi.tuna.tsinghua.edu.cn/simple
 
-# ============================================================
-# ★ 修复2：显式重新安装 rcutils 及其依赖（解决 find_package 找不到）
-# ============================================================
-# RUN apt-get install --reinstall -y \
-#     ros-humble-rcutils \
-#     ros-humble-rosidl-runtime-c \
-#     ros-humble-rosidl-typesupport-fastrtps-c \
-#     ros-humble-rosidl-typesupport-c \
-#     ros-humble-rosidl-typesupport-fastrtps-cpp \
-#     ros-humble-rosidl-typesupport-cpp \
-#     && rm -rf /var/lib/apt/lists/*

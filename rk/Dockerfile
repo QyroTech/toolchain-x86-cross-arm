@@ -14,6 +14,7 @@ RUN sed -i 's/archive.ubuntu.com/mirrors.tuna.tsinghua.edu.cn/g' /etc/apt/source
 RUN apt-get update && apt-get install -y \
     pybind11-dev \
     python3-pip \
+    python3-colcon-common-extensions \
     libopencv-dev \
     libyaml-cpp-dev \
     libeigen3-dev \

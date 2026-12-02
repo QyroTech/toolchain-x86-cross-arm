@@ -40,10 +40,17 @@ sudo docker rm temp_container_orin
 step 4 "构建交叉编译镜像 (cross-aarch64-orin)"
 sudo docker build -f common/Dockerfile.cross -t cross-aarch64-orin .
 
+# 准备专属工作目录（用户需自行将源码复制到该目录）
+WORKSPACE_DIR="$HOME/cross_aarch64_orin_workspace"
+if [ ! -d "$WORKSPACE_DIR" ]; then
+    mkdir -p "$WORKSPACE_DIR"
+    echo "已创建 $WORKSPACE_DIR，请将源码复制到该目录"
+fi
+
 # arm_sysroot.tar 已打包进镜像，可安全删除
 rm -f arm_sysroot.tar
 
 # 运行容器
 step 5 "启动编译容器"
 printf "\n${BOLD}${GREEN}✅ 构建完成 [100%%]，进入容器...${NC}\n\n"
-sudo docker run -it --rm --name cross_container_aarch64 -v ~/workspace:/workspace cross-aarch64-orin bash
+sudo docker run -it --rm --name cross_container_aarch64 -v ~/cross_aarch64_orin_workspace:/cross_aarch64_orin_workspace -w /cross_aarch64_orin_workspace cross-aarch64-orin bash

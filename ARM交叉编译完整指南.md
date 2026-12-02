@@ -4,35 +4,39 @@
 
 ## 目录
 
-- [前置要求](#前置要求)
-  - [硬件架构](#硬件架构)
-  - [软件要求](#软件要求)
-  - [存储与网络](#存储与网络)
-- [1. 准备交叉编译环境](#1-准备交叉编译环境)
-  - [方式一：导入现成镜像（推荐）](#方式一导入现成镜像推荐)
-  - [方式二：从零自行构建](#方式二从零自行构建)
-  - [镜像导出与分发](#镜像导出与分发)
-- [2. 进入容器并编译代码](#2-进入容器并编译代码)
-  - [2.1 工作目录准备](#21-工作目录准备)
-  - [2.2 启动容器](#22-启动容器)
-  - [2.3 编译项目](#23-编译项目)
-  - [2.4 集成自己的代码](#24-集成自己的代码)
-    - [C++ 项目（ROS 2 / colcon）](#c-项目ros-2--colcon)
-    - [Python 项目](#python-项目)
-    - [混合项目（C++ + Python 绑定）](#混合项目c--python-绑定)
-  - [2.5 常见编译选项](#25-常见编译选项)
-- [3. 产物导出与部署](#3-产物导出与部署)
-  - [3.1 编译产物结构](#31-编译产物结构)
-  - [3.2 导出产物到目标板](#32-导出产物到目标板)
-    - [部署前必须：修复路径](#部署前必须修复路径)
-    - [方式一：直接拷贝 install 目录](#方式一直接拷贝-install-目录)
-    - [方式二：推荐的完整部署结构](#方式二推荐的完整部署结构)
-  - [3.3 在目标板上运行](#33-在目标板上运行)
-    - [方式一：直接执行二进制（推荐）](#方式一直接执行二进制推荐)
-    - [方式二：使用 ros2 run](#方式二使用-ros2-run需要目标板安装了-ros2-cli-工具)
-  - [3.4 运行前检查清单](#34-运行前检查清单)
-  - [3.5 Windows 换行符问题](#35-windows-换行符问题)
-- [附录：平台差异速查](#附录平台差异速查)
+- [ARM 交叉编译完整指南](#arm-交叉编译完整指南)
+  - [目录](#目录)
+  - [前置要求](#前置要求)
+    - [硬件架构](#硬件架构)
+    - [软件要求](#软件要求)
+    - [存储与网络](#存储与网络)
+  - [1. 准备交叉编译环境](#1-准备交叉编译环境)
+    - [方式一：导入现成镜像（推荐）](#方式一导入现成镜像推荐)
+    - [方式二：从零自行构建](#方式二从零自行构建)
+    - [镜像导出与分发](#镜像导出与分发)
+  - [2. 进入容器并编译代码](#2-进入容器并编译代码)
+    - [2.1 工作目录准备](#21-工作目录准备)
+    - [2.2 启动容器](#22-启动容器)
+    - [2.3 编译项目](#23-编译项目)
+    - [2.4 集成自己的代码](#24-集成自己的代码)
+      - [C++ 项目（ROS 2 / colcon）](#c-项目ros-2--colcon)
+      - [Python 项目](#python-项目)
+      - [混合项目（C++ + Python 绑定）](#混合项目c--python-绑定)
+    - [2.5 常见编译选项](#25-常见编译选项)
+  - [3. 产物导出与部署](#3-产物导出与部署)
+    - [3.1 编译产物结构](#31-编译产物结构)
+    - [3.2 导出产物到目标板](#32-导出产物到目标板)
+      - [部署前必须：修复路径](#部署前必须修复路径)
+      - [方式一：直接拷贝 install 目录](#方式一直接拷贝-install-目录)
+      - [方式二：推荐的完整部署结构](#方式二推荐的完整部署结构)
+    - [3.3 在目标板上运行](#33-在目标板上运行)
+      - [方式一：直接执行二进制（推荐）](#方式一直接执行二进制推荐)
+      - [方式二：使用 ros2 run（需要目标板安装了 ros2 CLI 工具）](#方式二使用-ros2-run需要目标板安装了-ros2-cli-工具)
+    - [3.4 运行前检查清单](#34-运行前检查清单)
+    - [3.5 Windows 换行符问题](#35-windows-换行符问题)
+      - [检测方法](#检测方法)
+      - [解决方法](#解决方法)
+  - [附录：平台差异速查](#附录平台差异速查)
 
 ---
 
@@ -48,7 +52,21 @@
 
 ### 软件要求
 
-- **Docker**：安装较新版本的 Docker Engine（Linux）或 Docker Desktop（Mac/Windows）。确保 Docker 配置了足够的共享挂载权限，尤其是 Windows / Mac 用户需要将 `~/workspace` 所在目录加入 Docker 的文件共享列表。
+- **Docker**：安装较新版本的 Docker Engine（Linux）或 Docker Desktop（Mac/Windows）。确保 Docker 配置了足够的共享挂载权限，尤其是 Windows / Mac 用户需要将 `~/cross_aarch64_<platform>_workspace` 所在目录加入 Docker 的文件共享列表。
+
+> **Docker Desktop 用户（Windows / Mac）注意：** 构建过程中需要从 Docker Hub 拉取基础镜像，国内网络访问较慢。请在 Docker Desktop 的 **Settings → Docker Engine** 中添加国内镜像加速源，例如：
+>
+> ```json
+> {
+>   "registry-mirrors": [
+>     "https://docker.m.daocloud.io",
+>     "https://dockerhub.icu",
+>     "https://docker.1ms.run"
+>   ]
+> }
+> ```
+>
+> 添加后点击 **Apply & restart** 使配置生效。可用 `docker info | grep -A5 "Registry Mirrors"` 验证是否生效。
 - **QEMU 多架构支持**：构建脚本中使用了 `docker build --platform linux/arm64`，Docker 需要在 x86 主机上模拟 ARM 架构来构建 RootFS 镜像。
   - **Ubuntu 宿主机**：必须手动安装 QEMU 支持：
     ```bash
@@ -142,60 +160,68 @@ sudo docker save cross-aarch64-orin | gzip > cross-aarch64-orin.tar.gz
 
 ### 2.1 工作目录准备
 
-在宿主机上准备一个工作目录，将需要编译的代码放入其中：
+在宿主机上准备一个工作目录。构建脚本会自动创建容器的**专属工作目录**，用户需要自行将源码复制到该目录：
 
 ```bash
-# 在宿主机 home 目录下创建 workspace
-mkdir -p ~/workspace
-
-# 将项目代码放入 workspace
-cp -r /path/to/sdk_q1 ~/workspace/
-cp -r /path/to/sdk_t1 ~/workspace/
+# 首次运行构建脚本时会自动创建专属工作目录
+# 创建后，用户需要将源码复制到对应目录：
+cp -r /path/to/sdk_q1 ~/cross_aarch64_rk_workspace/     # RK 平台
+cp -r /path/to/sdk_q1 ~/cross_aarch64_orin_workspace/   # Orin 平台
 ```
 
-> `~/workspace` 会挂载到容器内的 `/workspace`，编译结果直接保留在宿主机上，容器退出后不会丢失。
+> 每个容器拥有独立的专属工作目录（与 ~/workspace 同级），互不干扰：
+> - cross_aarch64_rk 容器使用 `~/cross_aarch64_rk_workspace`
+> - cross_aarch64_orin 容器使用 `~/cross_aarch64_orin_workspace`
+> - native_x86 容器使用 `~/native_x86_workspace`
+>
+> 专属目录仅在首次启动时创建，后续启动不会覆盖已有内容。用户需自行将源码复制进对应目录。
 
 ### 2.2 启动容器
 
 ```bash
 # RK 平台
-sudo docker run -it --rm --net=host -v ~/workspace:/workspace -w /workspace cross-aarch64-rk bash
+sudo docker run -it --rm --net=host -v ~/cross_aarch64_rk_workspace:/cross_aarch64_rk_workspace -w /cross_aarch64_rk_workspace cross-aarch64-rk bash
 
 # Orin 平台
-sudo docker run -it --rm --net=host -v ~/workspace:/workspace -w /workspace cross-aarch64-orin bash
+sudo docker run -it --rm --net=host -v ~/cross_aarch64_orin_workspace:/cross_aarch64_orin_workspace -w /cross_aarch64_orin_workspace cross-aarch64-orin bash
 ```
 
 参数说明：
 | 参数 | 作用 |
 |------|------|
 | `-it` | 交互式终端 |
-| `--rm` | 退出后自动删除容器（数据在 workspace 中已持久化） |
+| `--rm` | 退出后自动删除容器（数据在专属工作目录中已持久化） |
 | `--net=host` | 共享宿主机网络（编译过程中可能需要下载依赖） |
-| `-v ~/workspace:/workspace` | 挂载宿主机工作目录 |
-| `-w /workspace` | 设置容器内默认工作目录 |
+| `-v ~/<TYPE>_workspace:/<TYPE>_workspace` | 挂载宿主机专属工作目录到容器内同名目录 |
+| `-w /<TYPE>_workspace` | 设置容器内默认工作目录 |
+
+> **提示：** 如果使用项目根目录的 `rk/build_cross_aarch64.sh` 或 `orin/build_cross_aarch64.sh` 脚本启动容器，以上参数已由脚本自动配置，无需手动执行。
 
 ### 2.3 编译项目
 
-容器内已预配置好 CMake 工具链文件（`CMAKE_TOOLCHAIN_FILE`），直接编译即可：
+容器内已预配置好 CMake 工具链文件（`CMAKE_TOOLCHAIN_FILE`）。编译产物直接输出到项目目录下的 `build/`、`install/`、`log/`：
 
 ```bash
+source /opt/ros/humble/setup.bash
 cd sdk_q1
-colcon build
+colcon build --cmake-args -DCMAKE_BUILD_TYPE=Release
 
 cd ../sdk_t1
-colcon build
+colcon build --cmake-args -DCMAKE_BUILD_TYPE=Release
 ```
+
+> **提示：** `colcon build` 支持丰富的参数选项，例如 `--packages-select`、`--packages-up-to`、`--cmake-args`、`--symlink-install` 等。详见 [2.5 常见编译选项](#25-常见编译选项)。
 
 ### 2.4 集成自己的代码
 
-将你自己的项目代码放入 `~/workspace` 目录下，容器内即可访问和编译。以下是 C++ 和 Python 项目的集成方式。
+将你自己的项目代码放入对应容器的专属工作目录（`~/<TYPE>_workspace`）下，容器内即可访问和编译。以下是 C++ 和 Python 项目的集成方式。
 
 #### C++ 项目（ROS 2 / colcon）
 
-将你的 ROS 2 包放入 workspace：
+将你的 ROS 2 包放入专属工作目录：
 
 ```
-~/workspace/
+~/cross_aarch64_rk_workspace/          # 或 cross_aarch64_orin_workspace
 ├── sdk_q1/
 ├── sdk_t1/
 └── my_cpp_pkg/          # 你的 C++ 包
@@ -211,10 +237,11 @@ colcon build
 在容器内编译：
 
 ```bash
-cd /workspace/my_cpp_pkg
+source /opt/ros/humble/setup.bash
+cd /cross_aarch64_rk_workspace/my_cpp_pkg
 colcon build
-# 或回到 workspace 根目录一次性编译所有包：
-cd /workspace
+# 或回到工作目录根目录一次性编译所有包：
+cd /cross_aarch64_rk_workspace
 colcon build --packages-select my_cpp_pkg
 ```
 
@@ -222,10 +249,10 @@ colcon build --packages-select my_cpp_pkg
 
 #### Python 项目
 
-Python 代码无需交叉编译，但需要确保依赖在目标板上可用。将 Python 包同样放入 workspace：
+Python 代码无需交叉编译，但需要确保依赖在目标板上可用。将 Python 包同样放入专属工作目录：
 
 ```
-~/workspace/
+~/cross_aarch64_rk_workspace/
 ├── sdk_q1/
 └── my_python_pkg/       # 你的 Python 包
     ├── package.xml
@@ -241,10 +268,10 @@ Python 代码无需交叉编译，但需要确保依赖在目标板上可用。�
 在容器内安装/打包：
 
 ```bash
-cd /workspace/my_python_pkg
+cd /cross_aarch64_rk_workspace/my_python_pkg
 pip3 install -e .
 # 或用 colcon 构建：
-cd /workspace
+cd /cross_aarch64_rk_workspace
 colcon build --packages-select my_python_pkg
 ```
 
@@ -255,7 +282,7 @@ colcon build --packages-select my_python_pkg
 如果项目同时包含 C++ 核心和 Python 绑定（如使用 nanobind/pybind11），按标准 ROS 2 包结构组织即可：
 
 ```
-~/workspace/
+~/cross_aarch64_rk_workspace/
 └── my_hybrid_pkg/
     ├── CMakeLists.txt
     ├── package.xml
@@ -291,18 +318,20 @@ colcon build --cmake-args -DCMAKE_BUILD_TYPE=Release
 
 ### 3.1 编译产物结构
 
-`colcon build` 成功后，产物位于 workspace 内：
+`colcon build` 执行后，产物直接输出到项目目录下：
 
 ```
-~/workspace/
-├── sdk_q1/
-│   ├── build/        # 编译中间文件（可删除）
-│   ├── install/      # ★ 最终产物 — 部署到目标板的就是这个目录
-│   └── log/          # 编译日志（可删除）
-├── sdk_t1/
-│   ├── build/
-│   ├── install/
-│   └── log/
+~/
+├── cross_aarch64_rk_workspace/           # RK 容器专属工作目录
+│   └── sdk_q1/
+│       ├── build/                         # 编译中间文件（可删除）
+│       ├── install/                       # ★ 最终产物
+│       └── log/                           # 编译日志（可删除）
+└── cross_aarch64_orin_workspace/         # Orin 容器专属工作目录
+    └── sdk_q1/
+        ├── build/
+        ├── install/
+        └── log/
 ```
 
 `install/` 目录是部署所需的全部内容，包含：
@@ -318,9 +347,14 @@ colcon build --cmake-args -DCMAKE_BUILD_TYPE=Release
 交叉编译容器中的 `AMENT_PREFIX_PATH` 指向 `/opt/aarch64-sysroot/opt/ros/humble`，`colcon build` 会将这个路径硬编码到生成的 `setup.bash` 等脚本中。目标板上的 ROS 2 实际安装在 `/opt/ros/humble`，所以部署前需要替换：
 
 ```bash
-# 在宿主机上执行，将所有 install 目录中的 sysroot 路径替换为目标板实际路径
-cd ~/workspace/sdk_q1
-find . -path '*/install/*' -type f \
+# 在宿主机上执行，将 install 目录中的 sysroot 路径替换为目标板实际路径
+cd ~/cross_aarch64_rk_workspace/sdk_q1
+find install -type f \
+    -exec sed -i 's|/opt/aarch64-sysroot/opt/ros/humble|/opt/ros/humble|g' {} +
+
+# 示例：Orin 平台
+cd ~/cross_aarch64_orin_workspace/sdk_q1
+find install -type f \
     -exec sed -i 's|/opt/aarch64-sysroot/opt/ros/humble|/opt/ros/humble|g' {} +
 ```
 
@@ -328,11 +362,11 @@ find . -path '*/install/*' -type f \
 
 #### 方式一：直接拷贝 install 目录
 
-将 `install/` 目录整体拷贝到目标板（通过 SCP、U 盘、NFS 等）：
+将对应平台的 `install/` 目录整体拷贝到目标板（通过 SCP、U 盘、NFS 等）：
 
 ```bash
 # 在宿主机上，将产物打包
-cd ~/workspace/sdk_q1
+cd ~/cross_aarch64_rk_workspace/sdk_q1
 tar -czf sdk_q1_install.tar.gz install/
 
 # 通过 SCP 传输到目标板
@@ -342,7 +376,10 @@ scp sdk_q1_install.tar.gz user@target-board:/opt/ros_ws/
 ssh user@target-board
 cd /opt/ros_ws
 tar -xzf sdk_q1_install.tar.gz
+# 解压后路径为 /opt/ros_ws/install/
 ```
+
+> 例如，使用 `rk/build_cross_aarch64.sh` 启动的容器，工作目录为 `~/cross_aarch64_rk_workspace/`。
 
 #### 方式二：推荐的完整部署结构
 
@@ -372,10 +409,10 @@ tar -xzf sdk_q1_install.tar.gz
 source /opt/ros/humble/setup.bash
 
 # 2. 加载项目产物环境（设置 LD_LIBRARY_PATH 等）
-source ~/sdk_q1/install/setup.bash
+source /opt/ros_ws/sdk_q1/install/setup.bash
 
 # 3. 直接执行二进制文件
-~/sdk_q1/install/aimdk_examples_cpp/lib/aimdk_examples_cpp/play_audio \
+/opt/ros_ws/sdk_q1/install/aimdk_examples_cpp/lib/aimdk_examples_cpp/play_audio \
     --ros-args -p file_name:=小星星.wav \
     -p file_path:=/robot/software/aimrt_agent/bin/cfg/q1/audio
 ```
@@ -387,7 +424,7 @@ source ~/sdk_q1/install/setup.bash
 ```bash
 # 1. 加载环境
 source /opt/ros/humble/setup.bash
-source ~/sdk_q1/install/setup.bash
+source /opt/ros_ws/sdk_q1/install/setup.bash
 
 # 2. 运行节点
 ros2 run aimdk_examples_cpp play_audio --ros-args \

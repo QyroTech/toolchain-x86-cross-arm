@@ -9,6 +9,7 @@ RUN sed -i 's/archive.ubuntu.com/mirrors.tuna.tsinghua.edu.cn/g' /etc/apt/source
 RUN apt-get update && apt-get install -y \
     gcc-aarch64-linux-gnu \
     g++-aarch64-linux-gnu \
+    pkg-config \
     net-tools \
     openssh-client \
     openssh-server \
@@ -18,10 +19,9 @@ RUN apt-get update && apt-get install -y \
     cmake \
     python3-pip \
     git \
-    && rm -rf /var/lib/apt/lists/* \
-    && pip3 install colcon-common-extensions
+    && rm -rf /var/lib/apt/lists/*
 
-RUN pip3 install nanobind empy==3.3.4 lark -i https://pypi.tuna.tsinghua.edu.cn/simple
+RUN pip3 install nanobind empy==3.3.4 colcon-common-extensions lark -i https://pypi.tuna.tsinghua.edu.cn/simple
 
 # 将 arm_sysroot.tar 复制到镜像并解压到 /opt/aarch64-sysroot
 COPY arm_sysroot.tar /tmp/
